@@ -1,0 +1,41 @@
+local M = {}
+
+local blt = require("blink.cmp.types")
+
+---@param input string
+---@return lsp.CompletionItem[]
+M.get_labels = function(input)
+	local chunks = require("r.quarto").get_code_chunks(0)
+	if not chunks then
+		return {}
+	end
+	local resp = {}
+	for _, c in pairs(chunks) do
+		if c.comment_params.label and (c.comment_params.label:find("^fig") or c.comment_params.label:find("^tbl")) then
+			local lbl = "@" .. c.comment_params.label
+			local cap = nil
+			if lbl:find("^" .. input) then
+				---@type lsp.CompletionItem
+				local item = {
+					label = lbl,
+					kind = blt.CompletionItemKind.Reference,
+				}
+				if c.comment_params["fig-cap"] then
+					cap = c.comment_params["fig-cap"]
+				elseif c.comment_params["tbl-cap"] then
+					cap = c.comment_params["tbl-cap"]
+				end
+				if cap then
+					item.documentation = {
+						kind = "markdown",
+						value = cap,
+					}
+				end
+				table.insert(resp, item)
+			end
+		end
+	end
+	return resp
+end
+
+return M
